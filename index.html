@@ -141,14 +141,19 @@ const DEF={
  addons:[],
  cid:"",em:["",""],col:["#4f8cff","#ff9f4f"]
 };
-let S=Object.assign({},DEF,JSON.parse(localStorage.getItem("studio")||"{}"));
+let S=Object.assign({},DEF);
+try{const raw=localStorage.getItem("studio");if(raw)S=Object.assign({},DEF,JSON.parse(raw))}catch(e){}
+S.addons=S.addons||[];S.em=S.em||["",""];S.col=S.col||["#4f8cff","#ff9f4f"];
 const money=n=>"$"+n.toLocaleString(undefined,{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
 const RATES=[["onset","Video: on-set rate ($/hr)"],["post","Prep & post rate ($/hr)"],["prodMin","On-set minutes per 60s of finished video"],["editMin","Prep/post minutes per 60s of finished video"],["extraLocPct","Extra location adds to on-set time (%)"],["photoRate","Photography rate ($/hr, no editing charge)"],["bothRate","Photo + video on-site rate ($/hr)"],["mile","Travel $ per mile"],["freeMiles","Free one-way miles"],["depositPct","Deposit (%)"]];
 
+const num=n=>(Number.isFinite(parseFloat(n))?parseFloat(n):0);
+const esc=x=>String(x??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 function buildSettings(){
- $("rateForm").innerHTML=RATES.map(([k,l])=>`<label>${l}</label><input id="r_${k}" type="number" inputmode="decimal" value="${S[k]}">`).join("");
- $("addonForm").innerHTML=S.addons.map((a,i)=>`<div class="row" style="margin-top:8px"><input id="an${i}" value="${a.n}" style="flex:2"><input id="ap${i}" type="number" value="${a.p}"></div>`).join("");
- $("cid").value=S.cid;$("em0").value=S.em[0]||"";$("em1").value=S.em[1]||"";$("col0").value=S.col[0];$("col1").value=S.col[1];
+ $("rateForm").innerHTML=RATES.map(([k,l])=>`<label>${esc(l)}</label><input id="r_${k}" type="number" inputmode="decimal" value="${num(S[k])}">`).join("");
+ $("addonForm").innerHTML=(S.addons||[]).map((a,i)=>`<div class="row" style="margin-top:8px"><input id="an${i}" value="${esc(a.n)}" style="flex:2"><input id="ap${i}" type="number" value="${num(a.p)}"></div>`).join("");
+ $("cid").value=S.cid||"";$("em0").value=(S.em&&S.em[0])||"";$("em1").value=(S.em&&S.em[1])||"";
+ $("col0").value=(S.col&&S.col[0])||"#4f8cff";$("col1").value=(S.col&&S.col[1])||"#ff9f4f";
 }
 function addAddon(){readSettings();S.addons.push({n:"New add-on",p:0,on:0});buildSettings()}
 function readSettings(){
@@ -156,7 +161,15 @@ function readSettings(){
  S.addons=S.addons.map((a,i)=>({n:$("an"+i).value.trim(),p:parseFloat($("ap"+i).value)||0,on:a.on})).filter(a=>a.n);
  S.cid=$("cid").value.trim();S.em=[$("em0").value.trim(),$("em1").value.trim()];S.col=[$("col0").value,$("col1").value];
 }
-function saveSettings(){readSettings();localStorage.setItem("studio",JSON.stringify(S));buildAddons();calc();alert("Saved")}
+function saveSettings(){
+ try{
+  readSettings();
+  localStorage.setItem("studio",JSON.stringify(S));
+  buildSettings();buildAddons();calc();accounts();
+  const back=JSON.parse(localStorage.getItem("studio")||"{}");
+  alert(back.onset===S.onset&&back.cid===S.cid?"Settings saved":"Could not save to this browser");
+ }catch(e){alert("Could not save: "+e.message)}
+}
 function buildAddons(){
  $("addons").innerHTML="<h3>Add-ons</h3>"+S.addons.map((a,i)=>`<label class="chk"><input type="checkbox" data-i="${i}" ${a.on?"checked":""}><span>${a.n}</span><b>${money(a.p)}</b></label>`).join("");
  $("addons").querySelectorAll("input").forEach(c=>c.onchange=()=>{S.addons[c.dataset.i].on=c.checked?1:0;calc()});
