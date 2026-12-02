@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Studio">
+<title>Studio</title>
+<style>
+:root{--bg:#0f1115;--card:#1a1d24;--line:#2a2f3a;--tx:#f2f4f8;--mu:#8b93a3;--ac:#4f8cff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px -apple-system,system-ui,sans-serif;padding-bottom:90px}
+header{padding:calc(env(safe-area-inset-top) + 14px) 16px 8px;font-size:26px;font-weight:700}
+.tab{display:none;padding:0 14px}.tab.on{display:block}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#14171dee;backdrop-filter:blur(12px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--mu);padding:12px 0;font-size:13px}
+nav button.on{color:var(--ac);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+label{display:block;color:var(--mu);font-size:13px;margin:10px 0 4px}
+input,select,textarea{width:100%;background:#0f1115;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:16px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.chk{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.chk input{width:22px;height:22px}.chk span{flex:1}.chk b{color:var(--mu);font-weight:500}
+.btn{background:var(--ac);color:#fff;border:0;border-radius:12px;padding:13px;font-size:16px;font-weight:600;width:100%;margin-top:10px}
+.btn.g{background:#2a2f3a}
+.total{font-size:40px;font-weight:800;text-align:center;margin:4px 0}
+.ln{display:flex;justify-content:space-between;padding:5px 0;color:var(--mu);font-size:15px}.ln b{color:var(--tx);font-weight:500}
+.ev,.ml{padding:10px 0;border-bottom:1px solid var(--line)}.ev small,.ml small{color:var(--mu);display:block}
+.ml.u b{color:var(--tx)}a{color:inherit;text-decoration:none}
+h3{margin:4px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.grid .dow{color:var(--mu);font-size:11px;text-align:center;padding-bottom:4px}
+.grid .day{aspect-ratio:1;border:1px solid var(--line);border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;position:relative;color:var(--tx)}
+.grid .day.out{opacity:.28}.grid .day.today{border-color:var(--ac);font-weight:700}
+.grid .day.sel{background:#243043}
+.dots{display:flex;gap:3px;margin-top:4px;min-height:6px}
+.dot{width:6px;height:6px;border-radius:50%}
+.grid .more{position:absolute;top:2px;right:3px;font-size:9px;color:var(--mu)}
+.ev{border-left:3px solid var(--ac);padding:8px 0 8px 10px;margin:8px 0}.mu{color:var(--mu);font-size:14px}
+</style></head><body>
+<header id="title">Quote</header>
+
+<!-- QUOTE -->
+<section class="tab on" id="t-quote">
+ <div class="card">
+  <label>Client name</label><input id="client" placeholder="Client / project">
+  <label>Service</label>
+  <select id="svc"><option value="video">Video</option><option value="photo">Photography</option><option value="both">Photo + Video</option></select>
+  <div id="vidBox">
+   <label>Finished video length</label>
+   <div class="row"><input id="mins" type="number" inputmode="decimal" placeholder="Minutes" value="1"><input id="secs" type="number" inputmode="numeric" placeholder="Seconds" value="0"></div>
+   <label>Number of locations</label><input id="locs" type="number" inputmode="numeric" value="1">
+  </div>
+  <div id="phoBox" style="display:none">
+   <label id="phLbl">On-site hours</label><input id="phHrs" type="number" inputmode="decimal" value="2">
+   <div class="mu" id="phHint"></div>
+  </div>
+ </div>
+ <div class="card" id="addons"></div>
+ <div class="card">
+  <label>Distance to location (one-way miles)</label><input id="miles" type="number" inputmode="decimal" value="0">
+  <label>Discount (%)</label><input id="disc" type="number" inputmode="decimal" value="0">
+ </div>
+ <div class="card"><div class="mu" style="text-align:center">Estimate</div><div class="total" id="total">$0</div><div id="lines"></div>
+  <div class="mu" id="hoursNote" style="margin-top:8px;text-align:center"></div>
+  <div class="mu" id="deposit" style="text-align:center"></div>
+ </div>
+ <button class="btn" onclick="sharePDF()">Create PDF quote</button>
+ <button class="btn g" onclick="shareQuote()">Share / copy as text</button>
+ <button class="btn g" onclick="quoteToCal()">Book this on calendar</button>
+</section>
+
+<!-- CALENDAR -->
+<section class="tab" id="t-cal">
+ <div class="card">
+  <div class="row">
+   <select id="acctA" onchange="acctChange()"></select>
+   <select id="acctB" onchange="acctChange()"></select>
+  </div>
+  <div class="mu" style="margin-top:8px">Calendar account (left) · second account (right)</div>
+  <div id="calStatus" class="mu" style="margin-top:6px"></div>
+  <button class="btn" onclick="connectAll()">Connect both Google calendars</button>
+ </div>
+ <div class="card">
+  <div class="row" style="align-items:center">
+   <button class="btn g" style="flex:0 0 54px;margin:0" onclick="shift(-1)">‹</button>
+   <h3 id="mTitle" style="flex:1;text-align:center;margin:0"></h3>
+   <button class="btn g" style="flex:0 0 54px;margin:0" onclick="shift(1)">›</button>
+  </div>
+  <div id="grid" style="margin-top:12px"></div>
+  <div id="dayList"></div>
+ </div>
+ <div class="card"><h3>Add event</h3>
+  <input id="evTitle" placeholder="Title"><label>Start</label><input id="evStart" type="datetime-local">
+  <label>Duration (hours)</label><input id="evDur" type="number" value="2" inputmode="decimal">
+  <label>Location</label><input id="evLoc"><button class="btn" onclick="addEvent()">Add to calendar</button></div>
+</section>
+
+<!-- SETTINGS -->
+<section class="tab" id="t-set">
+ <div class="card"><h3>Rates</h3><div id="rateForm"></div></div>
+ <div class="card"><h3>Add-ons</h3><div class="mu">Name, then flat price. Leave name blank to remove. None right now.</div><div id="addonForm"></div>
+  <button class="btn g" onclick="addAddon()">+ Add-on</button></div>
+ <div class="card"><h3>Google connection</h3>
+  <div class="mu">Paste your Google OAuth Client ID (setup steps were in chat).</div>
+  <label>Client ID</label><input id="cid" placeholder="xxxx.apps.googleusercontent.com">
+  <label>Account 1 email</label><input id="em0" type="email">
+  <label>Account 2 email</label><input id="em1" type="email">
+ </div>
+ <button class="btn" onclick="saveSettings()">Save settings</button>
+</section>
+
+<nav>
+ <button class="on" data-t="quote">Quote</button><button data-t="cal">Calendar</button>
+ <button data-t="set">Settings</button>
+</nav>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+const $=id=>document.getElementById(id);
+const DEF={
+ onset:450, post:50,           // video: $/hr on set, $/hr prep & post
+ prodMin:20, editMin:60,       // minutes per 60s of finished video
+ extraLocPct:25,
+ photoRate:300,                // photo only, per hour, no editing charge
+ bothRate:600,                 // photo + video on site, per hour
+ mile:1, freeMiles:50,         // travel: one-way miles beyond free, charged both ways
+ depositPct:50,
+ addons:[],
+ cid:"",em:["",""],col:["#4f8cff","#ff9f4f"]
+};
+let S=Object.assign({},DEF,JSON.parse(localStorage.getItem("studio")||"{}"));
+const money=n=>"$"+n.toLocaleString(undefined,{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
+const RATES=[["onset","Video: on-set rate ($/hr)"],["post","Prep & post rate ($/hr)"],["prodMin","On-set minutes per 60s of finished video"],["editMin","Prep/post minutes per 60s of finished video"],["extraLocPct","Extra location adds to on-set time (%)"],["photoRate","Photography rate ($/hr, no editing charge)"],["bothRate","Photo + video on-site rate ($/hr)"],["mile","Travel $ per mile"],["freeMiles","Free one-way miles"],["depositPct","Deposit (%)"]];
+
+function buildSettings(){
+ $("rateForm").innerHTML=RATES.map(([k,l])=>`<label>${l}</label><input id="r_${k}" type="number" inputmode="decimal" value="${S[k]}">`).join("");
+ $("addonForm").innerHTML=S.addons.map((a,i)=>`<div class="row" style="margin-top:8px"><input id="an${i}" value="${a.n}" style="flex:2"><input id="ap${i}" type="number" value="${a.p}"></div>`).join("");
+ $("cid").value=S.cid;$("em0").value=S.em[0]||"";$("em1").value=S.em[1]||"";$("col0").value=S.col[0];$("col1").value=S.col[1];
+}
+function addAddon(){readSettings();S.addons.push({n:"New add-on",p:0,on:0});buildSettings()}
+function readSettings(){
+ RATES.forEach(([k])=>S[k]=parseFloat($("r_"+k).value)||0);
+ S.addons=S.addons.map((a,i)=>({n:$("an"+i).value.trim(),p:parseFloat($("ap"+i).value)||0,on:a.on})).filter(a=>a.n);
+ S.cid=$("cid").value.trim();S.em=[$("em0").value.trim(),$("em1").value.trim()];S.col=[$("col0").value,$("col1").value];
+}
+function saveSettings(){readSettings();localStorage.setItem("studio",JSON.stringify(S));buildAddons();calc();alert("Saved")}
+function buildAddons(){
+ $("addons").innerHTML="<h3>Add-ons</h3>"+S.addons.map((a,i)=>`<label class="chk"><input type="checkbox" data-i="${i}" ${a.on?"checked":""}><span>${a.n}</span><b>${money(a.p)}</b></label>`).join("");
+ $("addons").querySelectorAll("input").forEach(c=>c.onchange=()=>{S.addons[c.dataset.i].on=c.checked?1:0;calc()});
+}
+let Q={lines:[],total:0};
+function calc(){
+ const svc=$("svc").value,L=[];
+ $("vidBox").style.display=svc=="photo"?"none":"block";
+ $("phoBox").style.display=svc=="video"?"none":"block";
+ $("phLbl").textContent=svc=="both"?"On-site hours (photo + video)":"Photo shoot hours";
+ let hrs=0,prod=0,edit=0;
+ if(svc!="photo"){
+  const fin=((parseFloat($("mins").value)||0)*60+(parseFloat($("secs").value)||0))/60;
+  const locs=Math.max(1,parseInt($("locs").value)||1);
+  prod=fin*S.prodMin/60*(1+(locs-1)*S.extraLocPct/100);
+  edit=fin*S.editMin/60;
+  $("phHint").textContent=svc=="both"?`Video length suggests about ${prod.toFixed(1)} hrs of on-set time for the video alone.`:"";
+ }
+ const r2=n=>(Math.round(n*100)/100);
+ if(svc=="video"){
+  L.push([`On set ${r2(prod)} hrs @ ${money(S.onset)}`,prod*S.onset]);
+  L.push([`Prep & post ${r2(edit)} hrs @ ${money(S.post)}`,edit*S.post]);
+  hrs=prod+edit;
+ }else if(svc=="photo"){
+  const h=parseFloat($("phHrs").value)||0;
+  L.push([`Photography ${r2(h)} hrs @ ${money(S.photoRate)}`,h*S.photoRate]);hrs=h;
+ }else{
+  const h=parseFloat($("phHrs").value)||0;
+  L.push([`Photo + video on site ${r2(h)} hrs @ ${money(S.bothRate)}`,h*S.bothRate]);
+  L.push([`Editing ${r2(edit)} hrs @ ${money(S.post)}`,edit*S.post]);
+  hrs=h+edit;
+ }
+ S.addons.forEach(a=>{if(a.on)L.push([a.n,a.p])});
+ const over=Math.max(0,(parseFloat($("miles").value)||0)-S.freeMiles);
+ if(over>0)L.push([`Travel ${over} mi beyond ${S.freeMiles}, both ways`,over*2*S.mile]);
+ const sub=L.reduce((s,l)=>s+l[1],0);
+ const d=parseFloat($("disc").value)||0;
+ if(d>0)L.push([`Discount ${d}%`,-sub*d/100]);
+ const tot=L.reduce((s,l)=>s+l[1],0);
+ Q={lines:L,total:tot,hrs};
+ $("total").textContent=money(tot);
+ $("lines").innerHTML=L.map(l=>`<div class="ln"><span>${l[0]}</span><b>${money(l[1])}</b></div>`).join("");
+ $("hoursNote").textContent=hrs?`~${hrs.toFixed(1)} hrs of your time · ${money(tot/hrs)}/hr effective`:"";
+ $("deposit").textContent=tot?`Deposit (${S.depositPct}%): ${money(tot*S.depositPct/100)}`:"";
+}
+function quoteText(){
+ const c=$("client").value||"";
+ return `Corey Stephens Media LLC\nQuote${c?" for "+c:""}\n\n`+Q.lines.map(l=>`${l[0]}: ${money(l[1])}`).join("\n")+`\n\nTotal: ${money(Q.total)}\nDeposit to book (${S.depositPct}%): ${money(Q.total*S.depositPct/100)}`;
+}
+function makePDF(){
+ const esc=x=>String(x).replace(/[\\()]/g,"\\$&").replace(/[^\x20-\x7e]/g,"-");
+ let c="";
+ const t=(x,y,sz,str,f="F1")=>{c+=`BT /${f} ${sz} Tf ${x.toFixed(1)} ${y} Td (${esc(str)}) Tj ET\n`};
+ const R=(xr,y,sz,str,f)=>t(xr-String(str).length*sz*0.53,y,sz,str,f);
+ c+="0.08 0.09 0.12 rg 0 722 612 70 re f\n1 1 1 rg\n";
+ t(50,750,24,"Corey Stephens Media LLC","F2");
+ t(50,732,10,"Photography & Videography");
+ c+="0.1 g\n";
+ t(50,690,18,"QUOTE","F2");
+ const cl=$("client").value;
+ R(562,690,11,new Date().toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"}));
+ if(cl)t(50,668,12,"Prepared for: "+cl);
+ let y=630;
+ c+="0.85 g 50 "+(y+16)+" 512 1 re f\n0.1 g\n";
+ t(50,y,10,"DESCRIPTION","F2");R(562,y,10,"AMOUNT","F2");y-=24;
+ Q.lines.forEach(l=>{t(50,y,11,l[0]);R(562,y,11,money(l[1]));y-=22});
+ c+="0.85 g 50 "+(y+10)+" 512 1 re f\n0.1 g\n";y-=14;
+ t(50,y,16,"Total","F2");R(562,y,16,money(Q.total),"F2");y-=26;
+ t(50,y,11,`Deposit to book (${S.depositPct}%)`);R(562,y,11,money(Q.total*S.depositPct/100));y-=50;
+ c+="0.4 g\n";
+ t(50,y,9,"This quote is valid for 30 days. Deposit due to reserve your date; balance due on delivery.");
+ t(50,60,9,"Corey Stephens Media LLC");
+ const objs=["<</Type/Catalog/Pages 2 0 R>>","<</Type/Pages/Kids[3 0 R]/Count 1>>",
+  "<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R/F2 6 0 R>>>>>>",
+  `<</Length ${c.length}>>\nstream\n${c}endstream`,
+  "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>","<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold>>"];
+ let out="%PDF-1.4\n",off=[];
+ objs.forEach((o,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});
+ const x=out.length;
+ out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<</Size ${objs.length+1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;
+ return new Blob([out],{type:"application/pdf"});
+}
+async function sharePDF(){
+ if(!Q.total){alert("Build a quote first");return}
+ const name=("Quote - "+($("client").value||"Corey Stephens Media")).replace(/[^\w \-]/g,"")+".pdf";
+ const f=new File([makePDF()],name,{type:"application/pdf"});
+ if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){return}}
+ const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=name;a.click();
+}
+async function shareQuote(){
+ const t=quoteText();
+ if(navigator.share){try{await navigator.share({text:t});return}catch(e){return}}
+ await navigator.clipboard.writeText(t);alert("Copied")
+}
+function quoteToCal(){
+ $("evTitle").value=($("client").value||"Shoot")+" - "+$("svc").selectedOptions[0].text;
+ const v=$("svc").value;
+ $("evDur").value=v=="video"?Math.max(1,Math.ceil((parseFloat($("mins").value)||1)*S.prodMin/60*Math.max(1,parseInt($("locs").value)||1))):(parseFloat($("phHrs").value)||2);
+ show("cal");
+}
+// ---------- Google ----------
+const SC={cal:"https://www.googleapis.com/auth/calendar.events"};
+const tok={};
+let A=[], EV=[], MON=new Date(), SEL=null;
+
+function accounts(){
+ const o='<option value="">Off</option>'+(S.em||[]).map((e,i)=>`<option value="${i}">${e||"Account "+(i+1)}</option>`).join("");
+ $("acctA").innerHTML=o;$("acctB").innerHTML=o;
+ $("acctA").value=localStorage.getItem("aA")??"0";$("acctB").value=localStorage.getItem("aB")??"1";
+}
+function acctChange(){
+ const a=$("acctA").value,b=$("acctB").value;
+ if(a&&a==b){alert("Pick a different account for each side");$("acctA").value=localStorage.getItem("aA")??"0";return}
+ localStorage.setItem("aA",a);localStorage.setItem("aB",b);A=[];load();
+}
+function connectAll(){
+ if(!S.cid){alert("Add your Google Client ID in Settings first.");return}
+ if(!window.google){alert("Google script still loading, try again.");return}
+ const need=[$("acctA").value,$("acctB").value].filter(v=>v!==""&&!sessionStorage.getItem("t_"+v));
+ if(!need.length){load();return}
+ let i=0;
+ const step=()=>{
+  if(i>=need.length){load();return}
+  const idx=need[i++];
+  google.accounts.oauth2.initTokenClient({client_id:S.cid,scope:SC.cal,login_hint:S.em[idx]||"",
+   callback:r=>{if(r.error){alert(r.error);return}sessionStorage.setItem("t_"+idx,r.access_token);step()}
+  }).requestAccessToken({prompt:"select_account"});
+ };
+ step();
+}
+async function g(url,idx,opt={}){
+ const r=await fetch(url,Object.assign({headers:{Authorization:"Bearer "+sessionStorage.getItem("t_"+idx),"Content-Type":"application/json"}},opt));
+ if(!r.ok){let m="";try{const j=await r.json();m=(j.error&&j.error.message)||""}catch(e){}
+  throw new Error(r.status==401?"Session expired - tap Connect again":"Error "+r.status+(m?": "+m:""))}
+ return r.json();
+}
+function monthRange(){
+ const s=new Date(MON.getFullYear(),MON.getMonth(),1);s.setDate(s.getDate()-s.getDay());
+ const e=new Date(s);e.setDate(e.getDate()+41);e.setHours(23,59,59);
+ return [s,e];
+}
+async function load(){
+ const [rs,re]=monthRange();
+ const on=[$("acctA").value,$("acctB").value];
+ const msg=[];
+ try{
+  const res=[];
+  for(let side=0;side<2;side++){
+   const v=on[side];
+   if(v===""){res.push([]);continue}
+   if(!sessionStorage.getItem("t_"+v)){msg.push((S.em[v]||"Account "+(+v+1))+" not connected");res.push([]);continue}
+   const d=await g(`https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&timeMin=${rs.toISOString()}&timeMax=${re.toISOString()}`,v);
+   msg.push((S.em[v]||"Account "+(+v+1))+" connected");
+   res.push(d.items||[]);
+  }
+  EV=[].concat(...res.map((items,side)=>items.map(e=>Object.assign({side:side},e))));
+  $("calStatus").textContent=msg.join(" · ")||"Not connected.";
+ }catch(e){$("calStatus").textContent=e.message}
+ render();
+}
+function shift(n){MON=new Date(MON.getFullYear(),MON.getMonth()+n,1);SEL=null;load()}
+function dayKey(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function evDay(e){const v=e.start.dateTime||e.start.date;return dayKey(new Date(v))}
+function render(){
+ const [rs]=monthRange();
+ $("mTitle").textContent=MON.toLocaleDateString([],{month:"long",year:"numeric"});
+ let h=['S','M','T','W','T','F','S'].map(d=>`<div class="dow">${d}</div>`).join("");
+ const today=dayKey(new Date());
+ for(let i=0;i<42;i++){
+  const d=new Date(rs);d.setDate(d.getDate()+i);const k=dayKey(d);
+  const evs=EV.filter(e=>evDay(e)==k);
+  const dots=evs.slice(0,3).map(e=>`<span class="dot" style="background:${S.col[e.side]}"></span>`).join("");
+  h+=`<div class="day ${d.getMonth()!=MON.getMonth()?"out":""} ${k==today?"today":""} ${k==SEL?"sel":""}" onclick="pick('${k}')">
+   <span>${d.getDate()}</span><span class="dots">${dots}</span>
+   ${evs.length>3?`<span class="more">${evs.length}</span>`:""}</div>`;
+ }
+ $("grid").innerHTML=`<div class="grid">${h}</div>`;
+ if(!SEL){$("dayList").innerHTML=`<div class="mu" style="margin-top:12px">Tap a date to see its events.</div>`;return}
+ const list=EV.filter(e=>evDay(e)==SEL).sort((x,y)=>new Date(x.start.dateTime||x.start.date)-new Date(y.start.dateTime||y.start.date));
+ $("dayList").innerHTML=`<div class="mu" style="margin-top:12px">${list.length?list.length+" event"+(list.length==1?"":"s"):"Nothing"} on ${new Date(SEL+"T12:00").toLocaleDateString([],{weekday:"long",month:"long",day:"numeric"})}</div>`+
+  list.map(e=>{const st=new Date(e.start.dateTime||e.start.date);
+   return `<div class="ev" style="border-left-color:${S.col[e.side]}"><b style="color:var(--tx)">${e.summary||"(no title)"}</b>
+   <small class="mu">${st.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}${e.location?" · "+e.location:""}</small></div>`}).join("");
+}
+function pick(k){SEL=k;render()}
+async function addEvent(){
+ const t=$("evTitle").value,st=$("evStart").value;if(!t||!st){alert("Add a title and start time");return}
+ const idx=(($("acctA").value!=="")?$("acctA").value:$("acctB").value)||"0";
+ if(!sessionStorage.getItem("t_"+idx)){alert("Connect a calendar first");return}
+ try{
+  const s0=new Date(st),e0=new Date(s0.getTime()+(parseFloat($("evDur").value)||1)*36e5);
+  const all=await g(`https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&timeMin=${s0.toISOString()}&timeMax=${e0.toISOString()}`,idx);
+  if((all.items||[]).length&&!confirm("Conflict with: "+all.items.map(e=>e.summary||"(no title)").join(", ")+". Add anyway?"))return;
+  await g("https://www.googleapis.com/calendar/v3/calendars/primary/events",idx,{method:"POST",body:JSON.stringify({summary:t,location:$("evLoc").value,description:Q.total?quoteText():"",start:{dateTime:s0.toISOString()},end:{dateTime:e0.toISOString()}})});
+  alert("Added");load();
+ }catch(e){alert(e.message)}
+}
+// ---------- nav ----------
+function show(t){
+ document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.id=="t-"+t));
+ document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t==t));
+ $("title").textContent={quote:"Quote",cal:"Calendar",set:"Settings"}[t];
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.t));
+document.querySelectorAll("#t-quote input,#t-quote select").forEach(e=>e.oninput=calc);
+buildSettings();buildAddons();calc();accounts();render();
+</script></body></html>
