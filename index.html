@@ -83,6 +83,7 @@ h3{margin:4px 0 8px}
     <label>Number of people</label><input id="hsN" type="number" inputmode="numeric" value="1">
     <label>Where</label>
     <select id="hsWhere"><option value="studio">They come to my studio</option><option value="onsite">I go on site</option></select>
+    <div class="mu" id="hsNote"></div>
     <label id="phLbl2">On-site hours</label><input id="phHrs" type="number" inputmode="decimal" value="2">
    </div>
    <div id="hrBox">
@@ -176,7 +177,7 @@ const DEF={
  prodMin:20, editMin:60,       // minutes per 60s of finished video
  extraLocPct:25,
  photoRate:287,                // photo only, per hour, no editing charge
- famFlat:300, famExtra:25, famFree:5,     // family: flat first hour, $ per extra person over 5
+ famExtra:25, famFree:5,          // family: $ per extra person over 5
  hsPer:150, hsDiscountAt:4, hsDiscount:20,  // headshots: $/person, % off at N+
  studioFee:50,
  prints:1,
@@ -191,7 +192,7 @@ try{const raw=localStorage.getItem("studio");if(raw)S=Object.assign({},DEF,JSON.
 S.addons=S.addons||[];S.em=S.em||["",""];S.col=S.col||["#4f8cff","#ff9f4f"];
 const money=n=>"$"+n.toLocaleString(undefined,{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
 const RATES=[["onset","Video: on-set rate ($/hr)"],["post","Prep & post rate ($/hr)"],["prodMin","On-set minutes per 60s of finished video"],["editMin","Prep/post minutes per 60s of finished video"],["extraLocPct","Extra location adds to on-set time (%)"],["bothRate","Photo + video on-site rate ($/hr)"],["mile","Travel $ per mile"],["freeMiles","Free one-way miles"],["depositPct","Deposit (%)"]];
-const PHOTO=[["photoRate","Event / wedding / commercial ($/hr)"],["famFlat","Family: first hour, flat ($)"],["famExtra","Family: $ per person over 5"],["famFree","Family: people included"],["hsPer","Headshots: $ per person"],["hsDiscountAt","Headshots: discount starts at (people)"],["hsDiscount","Headshots: discount (%)"],["studioFee","Studio fee ($)"]];
+const PHOTO=[["photoRate","Event / wedding / commercial ($/hr)"],["famExtra","Family: $ per person over 5"],["famFree","Family: people included"],["hsPer","Headshots: $ per person"],["hsDiscountAt","Headshots: discount starts at (people)"],["hsDiscount","Headshots: discount (%)"],["studioFee","Studio fee ($)"]];
 
 const num=n=>(Number.isFinite(parseFloat(n))?parseFloat(n):0);
 const el=id=>document.getElementById(id);
@@ -275,25 +276,23 @@ function calc(){
  }else{
   $("phHint").textContent="";
   if(fam){
-   const n=peopleCount(),h=Math.max(1,parseFloat($("famHrs").value)||1);
+   const n=peopleCount(),h=Math.max(0,parseFloat($("famHrs").value)||0);
    const extra=Math.max(0,n-S.famFree);
-   L.push([`Family session, 1st hour (${n} ${n==1?"person":"people"})`,S.famFlat]);
-   if(h>1)L.push([`Additional hours ${r2(h-1)} @ ${money(S.photoRate)}`,(h-1)*S.photoRate]);
+   const half=S.photoRate/2;                       // half-hour unit
+   const extraUnits=h>1?Math.ceil((h-1)*2):0;      // extra time in half hours, rounded up
+   L.push([`Family session, 1st hour (${n} ${n==1?"person":"people"}) @ ${money(S.photoRate)}`,h>1?S.photoRate:0]);
+   if(h&&h<1)L.push([`Family session ${r2(h)} hrs @ ${money(S.photoRate)}`,h*S.photoRate]);
+   if(extraUnits)L.push([`Additional ${r2(extraUnits/2)} hrs (${extraUnits} half-hour${extraUnits==1?"":"s"}) @ ${money(half)}/half hr`,extraUnits*half]);
    if(extra>0)L.push([`${extra} extra ${extra==1?"person":"people"} @ ${money(S.famExtra)}`,extra*S.famExtra]);
    hrs=h;
   }else if(hs){
    const n=Math.max(1,parseInt($("hsN").value)||1);
-   const where=$("hsWhere").value;
-   let v=n*S.hsPer;
-   const disc=n>=S.hsDiscountAt&&n>0;
-   const eff=disc?v*(1-S.hsDiscount/100):v;
-   if(eff<S.hsMin&&eff>0&&!disc){L.push([`Headshots ${n} @ ${money(S.hsPer)} (minimum ${money(S.hsMin)})`,S.hsMin])}
-   else{
-    L.push([`Headshots ${n} ${n==1?"person":"people"} @ ${money(S.hsPer)}`,v]);
-    if(disc)L.push([`Discount ${S.hsDiscount}% (${n}+ people)`,-(v-eff)]);
-   }
+   const v=n*S.hsPer;
+   L.push([`Headshots ${n} ${n==1?"person":"people"} @ ${money(S.hsPer)}`,v]);
+   Q.hsPeople=n;
+   if(n>=S.hsDiscountAt)$("hsNote").textContent=`${S.hsDiscount}% discount applies at ${n}+ people — enter it in Discount (%) below.`;
+   else $("hsNote").textContent="";
    hrs=Math.max(1,parseFloat($("phHrs").value)||1);
-   if(where=="onsite"){/* travel handled below */}
   }else{
    const h=Math.max(0,parseFloat($("phHrs2").value)||0);
    L.push([`${subTypeLabel(sub)} ${r2(h)} hrs @ ${money(S.photoRate)}`,h*S.photoRate]);
@@ -319,11 +318,11 @@ function calc(){
   if(p=="yes"){printsOn=true;L.push(["Prints: quoted separately",0])}
  }
  $("prints").disabled=svc=="photo"&&(sub=="headshots"||sub=="commercial");
- const subTotal=L.reduce((s,l)=>s+l[1],0);
+ const pre=L.reduce((s,l)=>s+l[1],0);
  const d=parseFloat($("disc").value)||0;
- if(d>0)L.push([`Discount ${d}%`,-subTotal*d/100]);
- const tot=L.reduce((s,l)=>s+l[1],0);
- Q={lines:L,total:tot,hrs,prints:printsOn,sub:svc=="photo"?sub:null};
+ if(d>0)L.push([`Discount ${d}%`,-(Math.round(pre*d)/100)]);
+ const tot=pre-(d>0?Math.round(pre*d)/100:0);
+ Q={lines:L,total:tot,hrs,prints:printsOn,sub:svc=="photo"?sub:null,discount:d};
  $("total").textContent=money(tot);
  $("lines").innerHTML=L.map(l=>`<div class="ln"><span>${esc(l[0])}</span><b>${money(l[1])}</b></div>`).join("");
  $("hoursNote").textContent=hrs?`~${hrs.toFixed(1)} hrs of your time · ${money(tot/hrs)}/hr effective`:"";
