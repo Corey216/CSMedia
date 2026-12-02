@@ -43,20 +43,21 @@ h3{margin:4px 0 8px}.mu{color:var(--mu);font-size:14px}
    <label>Number of locations</label><input id="locs" type="number" inputmode="numeric" value="1">
   </div>
   <div id="phoBox" style="display:none">
-   <label>Photo shoot hours</label><input id="phHrs" type="number" inputmode="decimal" value="2">
-   <label>Hours of photo editing</label><input id="phEdit" type="number" inputmode="decimal" value="2">
+   <label id="phLbl">On-site hours</label><input id="phHrs" type="number" inputmode="decimal" value="2">
+   <div class="mu" id="phHint"></div>
   </div>
  </div>
  <div class="card" id="addons"></div>
  <div class="card">
-  <label>Travel miles (round trip)</label><input id="miles" type="number" inputmode="decimal" value="0">
+  <label>Distance to location (one-way miles)</label><input id="miles" type="number" inputmode="decimal" value="0">
   <label>Discount (%)</label><input id="disc" type="number" inputmode="decimal" value="0">
  </div>
  <div class="card"><div class="mu" style="text-align:center">Estimate</div><div class="total" id="total">$0</div><div id="lines"></div>
   <div class="mu" id="hoursNote" style="margin-top:8px;text-align:center"></div>
   <div class="mu" id="deposit" style="text-align:center"></div>
  </div>
- <button class="btn" onclick="shareQuote()">Share / Copy quote</button>
+ <button class="btn" onclick="sharePDF()">Create PDF quote</button>
+ <button class="btn g" onclick="shareQuote()">Share / copy as text</button>
  <button class="btn g" onclick="quoteToCal()">Book this on calendar</button>
 </section>
 
@@ -81,7 +82,7 @@ h3{margin:4px 0 8px}.mu{color:var(--mu);font-size:14px}
 <!-- SETTINGS -->
 <section class="tab" id="t-set">
  <div class="card"><h3>Rates</h3><div id="rateForm"></div></div>
- <div class="card"><h3>Add-ons</h3><div class="mu">Name, then flat price. Leave name blank to remove.</div><div id="addonForm"></div>
+ <div class="card"><h3>Add-ons</h3><div class="mu">Name, then flat price. Leave name blank to remove. None right now.</div><div id="addonForm"></div>
   <button class="btn g" onclick="addAddon()">+ Add-on</button></div>
  <div class="card"><h3>Google connection</h3>
   <div class="mu">Paste your Google OAuth Client ID (setup steps were in chat).</div>
@@ -101,20 +102,19 @@ h3{margin:4px 0 8px}.mu{color:var(--mu);font-size:14px}
 <script>
 const $=id=>document.getElementById(id);
 const DEF={
- hourly:100,          // $ per hour of your time (production + editing)
- prodMin:20,          // production minutes per 60s finished
- editMin:60,          // editing minutes per 60s finished
- extraLocPct:25,      // % added to production time per extra location
- minVideo:250,        // minimum video price
- photoHourly:100, minPhoto:200,
- mile:0.70, freeMiles:20,
+ onset:450, post:50,           // video: $/hr on set, $/hr prep & post
+ prodMin:20, editMin:60,       // minutes per 60s of finished video
+ extraLocPct:25,
+ photoRate:300,                // photo only, per hour, no editing charge
+ bothRate:600,                 // photo + video on site, per hour
+ mile:1, freeMiles:50,         // travel: one-way miles beyond free, charged both ways
  depositPct:50,
- addons:[{n:"Drone footage",p:150,on:0},{n:"Second shooter",p:200,on:0},{n:"Rush delivery (<72h)",p:150,on:0},{n:"Licensed music",p:50,on:0}],
+ addons:[],
  cid:"",em:["",""]
 };
 let S=Object.assign({},DEF,JSON.parse(localStorage.getItem("studio")||"{}"));
 const money=n=>"$"+n.toLocaleString(undefined,{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
-const RATES=[["hourly","Hourly rate ($)"],["prodMin","Production min per 60s of video"],["editMin","Editing min per 60s of video"],["extraLocPct","Extra location adds to production time (%)"],["minVideo","Minimum video price ($)"],["photoHourly","Photo hourly rate ($)"],["minPhoto","Minimum photo price ($)"],["mile","Travel $ per mile"],["freeMiles","Free miles"],["depositPct","Deposit (%)"]];
+const RATES=[["onset","Video: on-set rate ($/hr)"],["post","Prep & post rate ($/hr)"],["prodMin","On-set minutes per 60s of finished video"],["editMin","Prep/post minutes per 60s of finished video"],["extraLocPct","Extra location adds to on-set time (%)"],["photoRate","Photography rate ($/hr, no editing charge)"],["bothRate","Photo + video on-site rate ($/hr)"],["mile","Travel $ per mile"],["freeMiles","Free one-way miles"],["depositPct","Deposit (%)"]];
 
 function buildSettings(){
  $("rateForm").innerHTML=RATES.map(([k,l])=>`<label>${l}</label><input id="r_${k}" type="number" inputmode="decimal" value="${S[k]}">`).join("");
@@ -137,30 +137,35 @@ function calc(){
  const svc=$("svc").value,L=[];
  $("vidBox").style.display=svc=="photo"?"none":"block";
  $("phoBox").style.display=svc=="video"?"none":"block";
- let hrs=0;
+ $("phLbl").textContent=svc=="both"?"On-site hours (photo + video)":"Photo shoot hours";
+ let hrs=0,prod=0,edit=0;
  if(svc!="photo"){
-  const fin=((parseFloat($("mins").value)||0)*60+(parseFloat($("secs").value)||0))/60; // finished minutes
+  const fin=((parseFloat($("mins").value)||0)*60+(parseFloat($("secs").value)||0))/60;
   const locs=Math.max(1,parseInt($("locs").value)||1);
-  const prod=fin*S.prodMin/60*(1+(locs-1)*S.extraLocPct/100);
-  const edit=fin*S.editMin/60;
-  hrs+=prod+edit;
-  let v=(prod+edit)*S.hourly;
-  if(v<S.minVideo&&fin>0){v=S.minVideo;L.push(["Video (minimum)",v])}
-  else L.push([`Video ${fin.toFixed(2)} min finished`,v]);
-  Q.detail=`${prod.toFixed(1)}h production + ${edit.toFixed(1)}h editing`;
+  prod=fin*S.prodMin/60*(1+(locs-1)*S.extraLocPct/100);
+  edit=fin*S.editMin/60;
+  $("phHint").textContent=svc=="both"?`Video length suggests about ${prod.toFixed(1)} hrs of on-set time for the video alone.`:"";
  }
- if(svc!="video"){
-  const h=(parseFloat($("phHrs").value)||0)+(parseFloat($("phEdit").value)||0);
-  hrs+=h;let p=h*S.photoHourly;
-  if(p<S.minPhoto&&h>0)p=S.minPhoto;
-  L.push([`Photography ${h}h`,p]);
+ const r2=n=>(Math.round(n*100)/100);
+ if(svc=="video"){
+  L.push([`On set ${r2(prod)} hrs @ ${money(S.onset)}`,prod*S.onset]);
+  L.push([`Prep & post ${r2(edit)} hrs @ ${money(S.post)}`,edit*S.post]);
+  hrs=prod+edit;
+ }else if(svc=="photo"){
+  const h=parseFloat($("phHrs").value)||0;
+  L.push([`Photography ${r2(h)} hrs @ ${money(S.photoRate)}`,h*S.photoRate]);hrs=h;
+ }else{
+  const h=parseFloat($("phHrs").value)||0;
+  L.push([`Photo + video on site ${r2(h)} hrs @ ${money(S.bothRate)}`,h*S.bothRate]);
+  L.push([`Editing ${r2(edit)} hrs @ ${money(S.post)}`,edit*S.post]);
+  hrs=h+edit;
  }
  S.addons.forEach(a=>{if(a.on)L.push([a.n,a.p])});
- const mi=Math.max(0,(parseFloat($("miles").value)||0)-S.freeMiles);
- if(mi>0)L.push([`Travel ${mi} mi`,mi*S.mile]);
- let sub=L.reduce((s,l)=>s+l[1],0);
+ const over=Math.max(0,(parseFloat($("miles").value)||0)-S.freeMiles);
+ if(over>0)L.push([`Travel ${over} mi beyond ${S.freeMiles}, both ways`,over*2*S.mile]);
+ const sub=L.reduce((s,l)=>s+l[1],0);
  const d=parseFloat($("disc").value)||0;
- if(d>0){L.push([`Discount ${d}%`,-sub*d/100]);}
+ if(d>0)L.push([`Discount ${d}%`,-sub*d/100]);
  const tot=L.reduce((s,l)=>s+l[1],0);
  Q={lines:L,total:tot,hrs};
  $("total").textContent=money(tot);
@@ -170,7 +175,47 @@ function calc(){
 }
 function quoteText(){
  const c=$("client").value||"";
- return `Quote${c?" for "+c:""}\n\n`+Q.lines.map(l=>`${l[0]}: ${money(l[1])}`).join("\n")+`\n\nTotal: ${money(Q.total)}\nDeposit to book (${S.depositPct}%): ${money(Q.total*S.depositPct/100)}`;
+ return `Corey Stephens Media LLC\nQuote${c?" for "+c:""}\n\n`+Q.lines.map(l=>`${l[0]}: ${money(l[1])}`).join("\n")+`\n\nTotal: ${money(Q.total)}\nDeposit to book (${S.depositPct}%): ${money(Q.total*S.depositPct/100)}`;
+}
+function makePDF(){
+ const esc=x=>String(x).replace(/[\\()]/g,"\\$&").replace(/[^\x20-\x7e]/g,"-");
+ let c="";
+ const t=(x,y,sz,str,f="F1")=>{c+=`BT /${f} ${sz} Tf ${x.toFixed(1)} ${y} Td (${esc(str)}) Tj ET\n`};
+ const R=(xr,y,sz,str,f)=>t(xr-String(str).length*sz*0.53,y,sz,str,f);
+ c+="0.08 0.09 0.12 rg 0 722 612 70 re f\n1 1 1 rg\n";
+ t(50,750,24,"Corey Stephens Media LLC","F2");
+ t(50,732,10,"Photography & Videography");
+ c+="0.1 g\n";
+ t(50,690,18,"QUOTE","F2");
+ const cl=$("client").value;
+ R(562,690,11,new Date().toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"}));
+ if(cl)t(50,668,12,"Prepared for: "+cl);
+ let y=630;
+ c+="0.85 g 50 "+(y+16)+" 512 1 re f\n0.1 g\n";
+ t(50,y,10,"DESCRIPTION","F2");R(562,y,10,"AMOUNT","F2");y-=24;
+ Q.lines.forEach(l=>{t(50,y,11,l[0]);R(562,y,11,money(l[1]));y-=22});
+ c+="0.85 g 50 "+(y+10)+" 512 1 re f\n0.1 g\n";y-=14;
+ t(50,y,16,"Total","F2");R(562,y,16,money(Q.total),"F2");y-=26;
+ t(50,y,11,`Deposit to book (${S.depositPct}%)`);R(562,y,11,money(Q.total*S.depositPct/100));y-=50;
+ c+="0.4 g\n";
+ t(50,y,9,"This quote is valid for 30 days. Deposit due to reserve your date; balance due on delivery.");
+ t(50,60,9,"Corey Stephens Media LLC");
+ const objs=["<</Type/Catalog/Pages 2 0 R>>","<</Type/Pages/Kids[3 0 R]/Count 1>>",
+  "<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R/F2 6 0 R>>>>>>",
+  `<</Length ${c.length}>>\nstream\n${c}endstream`,
+  "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>","<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold>>"];
+ let out="%PDF-1.4\n",off=[];
+ objs.forEach((o,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});
+ const x=out.length;
+ out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<</Size ${objs.length+1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;
+ return new Blob([out],{type:"application/pdf"});
+}
+async function sharePDF(){
+ if(!Q.total){alert("Build a quote first");return}
+ const name=("Quote - "+($("client").value||"Corey Stephens Media")).replace(/[^\w \-]/g,"")+".pdf";
+ const f=new File([makePDF()],name,{type:"application/pdf"});
+ if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){return}}
+ const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=name;a.click();
 }
 async function shareQuote(){
  const t=quoteText();
@@ -178,8 +223,9 @@ async function shareQuote(){
  await navigator.clipboard.writeText(t);alert("Copied")
 }
 function quoteToCal(){
- $("evTitle").value=($("client").value||"Shoot")+" – "+$("svc").selectedOptions[0].text;
- $("evDur").value=Math.max(1,Math.round(Q.hrs?($("svc").value=="photo"?parseFloat($("phHrs").value)||2:((parseFloat($("mins").value)||1)*S.prodMin/60*Math.max(1,parseInt($("locs").value)||1))+1):2));
+ $("evTitle").value=($("client").value||"Shoot")+" - "+$("svc").selectedOptions[0].text;
+ const v=$("svc").value;
+ $("evDur").value=v=="video"?Math.max(1,Math.ceil((parseFloat($("mins").value)||1)*S.prodMin/60*Math.max(1,parseInt($("locs").value)||1))):(parseFloat($("phHrs").value)||2);
  show("cal");
 }
 // ---------- Google ----------
