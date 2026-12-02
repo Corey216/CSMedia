@@ -105,7 +105,13 @@ h3{margin:4px 0 8px}
   <button class="btn g" onclick="addCustom()">+ Custom add-on</button>
  </div>
  <div class="card">
-  <label>Distance to location (one-way miles)</label><input id="miles" type="number" inputmode="decimal" value="0">
+  <label>Travel</label>
+  <input id="addr" placeholder="Address or venue" autocomplete="off">
+  <div class="row" style="margin-top:8px">
+   <button class="btn g" style="margin:0" onclick="lookupMiles()">Get distance</button>
+   <input id="miles" type="number" inputmode="decimal" value="0" placeholder="Miles (one-way)" style="flex:1">
+  </div>
+  <div class="mu" id="addrNote">From 530 East Lasalle Street, Springfield MO. One way. Leave blank if there is no travel.</div>
   <label>Discount (%)</label><input id="disc" type="number" inputmode="decimal" value="0">
  </div>
  <div class="card"><div class="mu" style="text-align:center">Estimate</div><div class="total" id="total">$0</div><div id="lines"></div>
@@ -169,13 +175,13 @@ const DEF={
  onset:450, post:50,           // video: $/hr on set, $/hr prep & post
  prodMin:20, editMin:60,       // minutes per 60s of finished video
  extraLocPct:25,
- photoRate:300,                // photo only, per hour, no editing charge
+ photoRate:287,                // photo only, per hour, no editing charge
  famFlat:300, famExtra:25, famFree:5,     // family: flat first hour, $ per extra person over 5
- hsPer:150, hsMin:300, hsDiscountAt:4, hsDiscount:20,  // headshots: $/person, minimum, % off at N+
+ hsPer:150, hsDiscountAt:4, hsDiscount:20,  // headshots: $/person, % off at N+
  studioFee:50,
  prints:1,
  bothRate:600,                 // photo + video on site, per hour
- mile:1, freeMiles:50,         // travel: one-way miles beyond free, charged both ways
+ mile:1, freeMiles:25,         // travel: one-way miles beyond free, charged both ways
  depositPct:50,
  addons:[],
  cid:"",em:["",""],col:["#4f8cff","#ff9f4f"]
@@ -185,7 +191,7 @@ try{const raw=localStorage.getItem("studio");if(raw)S=Object.assign({},DEF,JSON.
 S.addons=S.addons||[];S.em=S.em||["",""];S.col=S.col||["#4f8cff","#ff9f4f"];
 const money=n=>"$"+n.toLocaleString(undefined,{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
 const RATES=[["onset","Video: on-set rate ($/hr)"],["post","Prep & post rate ($/hr)"],["prodMin","On-set minutes per 60s of finished video"],["editMin","Prep/post minutes per 60s of finished video"],["extraLocPct","Extra location adds to on-set time (%)"],["bothRate","Photo + video on-site rate ($/hr)"],["mile","Travel $ per mile"],["freeMiles","Free one-way miles"],["depositPct","Deposit (%)"]];
-const PHOTO=[["photoRate","Event / wedding / commercial ($/hr)"],["famFlat","Family: first hour, flat ($)"],["famExtra","Family: $ per person over 5"],["famFree","Family: people included"],["hsPer","Headshots: $ per person"],["hsMin","Headshots: minimum charge ($)"],["hsDiscountAt","Headshots: discount starts at (people)"],["hsDiscount","Headshots: discount (%)"],["studioFee","Studio fee ($)"]];
+const PHOTO=[["photoRate","Event / wedding / commercial ($/hr)"],["famFlat","Family: first hour, flat ($)"],["famExtra","Family: $ per person over 5"],["famFree","Family: people included"],["hsPer","Headshots: $ per person"],["hsDiscountAt","Headshots: discount starts at (people)"],["hsDiscount","Headshots: discount (%)"],["studioFee","Studio fee ($)"]];
 
 const num=n=>(Number.isFinite(parseFloat(n))?parseFloat(n):0);
 const el=id=>document.getElementById(id);
@@ -299,11 +305,12 @@ function calc(){
  CUSTOM.forEach(c=>{if(c.n)L.push([c.n,c.p])});
  // ----- studio fee replaces travel -----
  const studio=$("studio").checked;
- if(studio){L.push([`Studio fee`,S.studioFee]);$("studioNote").textContent="Travel not charged on studio shoots."}
+ const hsStudio=svc=="photo"&&sub=="headshots"&&$("hsWhere").value=="studio";
+ if(studio||hsStudio){L.push([`Studio fee`,S.studioFee]);$("studioNote").textContent="Travel is not charged on studio shoots."}
  else{
   const over=Math.max(0,(parseFloat($("miles").value)||0)-S.freeMiles);
   if(over>0)L.push([`Travel ${over} mi beyond ${S.freeMiles}, both ways`,over*2*S.mile]);
-  $("studioNote").textContent=svc=="photo"&&$("psub").value=="headshots"&&$("hsWhere").value=="studio"?"Headshots at your studio: turn the studio fee on.":"";
+  $("studioNote").textContent="";
  }
  // ----- prints (photo: family, event, wedding only) -----
  let printsOn=false;
@@ -388,9 +395,41 @@ async function shareQuote(){
 }
 function quoteToCal(){
  $("evTitle").value=($("client").value||"Shoot")+" - "+$("svc").selectedOptions[0].text;
+ $("evLoc").value=$("addr").value||"";
  const v=$("svc").value;
  $("evDur").value=v=="video"?Math.max(1,Math.round((parseFloat($("onSite").value)||0)*100)/100):(parseFloat($("phHrs").value)||2);
  show("cal");
+}
+const HOME={lat:37.2214,lon:-93.2797};    // 530 E Lasalle St, Springfield MO - used if the lookup cannot find the origin
+let HOME_LL=null;
+async function lookupMiles(){
+ const q=$("addr").value.trim();
+ if(!q){alert("Type the address or venue first");return}
+ const note=$("addrNote");
+ note.textContent="Looking up "+q+"…";
+ try{
+  const f=await getJSON("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(q));
+  if(!f||!f.length){note.textContent="Could not find that address. Enter the miles by hand.";return}
+  const to={lat:parseFloat(f[0].lat),lon:parseFloat(f[0].lon)};
+  let from=HOME_LL;
+  if(!from){
+   const h=await getJSON("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent("530 East Lasalle Street Springfield MO"));
+   from=h&&h.length?{lat:parseFloat(h[0].lat),lon:parseFloat(h[0].lon)}:HOME;
+   HOME_LL=from;
+  }
+  const r=await getJSON(`https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=false`);
+  if(!r||!r.routes||!r.routes.length){note.textContent="Could not work out the driving distance. Enter it by hand.";return}
+  const mi=Math.round(r.routes[0].distance/1609.34*10)/10;
+  $("miles").value=mi;
+  note.textContent=f[0].display_name.split(",").slice(0,2).join(",")+" — "+mi+" mi one way (round trip "+Math.round(mi*2*10)/10+")";
+  calc();
+ }catch(e){note.textContent="Lookup failed ("+e.message+"). Enter the miles by hand."}
+}
+function getJSON(url){
+ return new Promise((res,rej)=>{
+  const t=setTimeout(()=>rej(new Error("timed out")),12000);
+  fetch(url,{headers:{Accept:"application/json"}}).then(r=>{clearTimeout(t);return r.ok?r.json():rej(new Error("HTTP "+r.status))}).then(res).catch(e=>{clearTimeout(t);rej(e)});
+ });
 }
 function suggestOnSite(){
  const fin=((parseFloat($("mins").value)||0)*60+(parseFloat($("secs").value)||0))/60;
