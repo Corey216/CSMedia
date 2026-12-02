@@ -278,10 +278,10 @@ function calc(){
   if(fam){
    const n=peopleCount(),h=Math.max(0,parseFloat($("famHrs").value)||0);
    const extra=Math.max(0,n-S.famFree);
-   const half=S.photoRate/2;                       // half-hour unit
-   const extraUnits=h>1?Math.ceil((h-1)*2):0;      // extra time in half hours, rounded up
-   L.push([`Family session, 1st hour (${n} ${n==1?"person":"people"}) @ ${money(S.photoRate)}`,h>1?S.photoRate:0]);
-   if(h&&h<1)L.push([`Family session ${r2(h)} hrs @ ${money(S.photoRate)}`,h*S.photoRate]);
+   const half=S.photoRate/2;                                  // half-hour unit
+   const first=Math.min(1,h);                                 // the first hour, always billed
+   L.push([`Family session, 1st hour (${n} ${n==1?"person":"people"}) @ ${money(S.photoRate)}`,first*S.photoRate]);
+   const extraUnits=h>1?Math.ceil((h-1)*2):0;                 // extra time in half hours, rounded up
    if(extraUnits)L.push([`Additional ${r2(extraUnits/2)} hrs (${extraUnits} half-hour${extraUnits==1?"":"s"}) @ ${money(half)}/half hr`,extraUnits*half]);
    if(extra>0)L.push([`${extra} extra ${extra==1?"person":"people"} @ ${money(S.famExtra)}`,extra*S.famExtra]);
    hrs=h;
