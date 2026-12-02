@@ -117,7 +117,7 @@ h3{margin:4px 0 8px}
    <input id="miles" type="number" inputmode="decimal" value="0" placeholder="Miles (one-way)" style="flex:1">
   </div>
   <div class="mu" id="addrNote">From 530 East Lasalle Street, Springfield MO. One way. Leave blank if there is no travel.</div>
-  <button class="btn g" style="margin-top:8px" onclick="useClientAddress()">Use client address</button>
+
   <label>Discount (%)</label><input id="disc" type="number" inputmode="decimal" value="0">
  </div>
  <div class="card"><div class="mu" style="text-align:center">Estimate</div><div class="total" id="total">$0</div><div id="lines"></div>
@@ -165,6 +165,7 @@ h3{margin:4px 0 8px}
   <label>Calendar color</label>
   <input id="col0" type="color" value="#4f8cff">
   <label>Calendar email</label><input id="em0" type="email" placeholder="you@gmail.com">
+  <label>Website</label><input id="website" placeholder="coreystephensphoto.com">
   <label>Quote closing line</label>
   <textarea id="closing" rows="3">If you'd like to book, just let me know and we can get you scheduled! Thank you so much for choosing me for these special photos.</textarea>
  </div>
@@ -194,7 +195,8 @@ const DEF={
  depositPct:50,
  addons:[],
  cid:"",em:[""],col:["#4f8cff","#ff9f4f"],
- closing:"If you'd like to book, just let me know and we can get you scheduled! Thank you so much for choosing me for these special photos."
+ closing:"If you'd like to book, just let me know and we can get you scheduled! Thank you so much for choosing me for these special photos.",
+ website:"coreystephensphoto.com"
 };
 let S=Object.assign({},DEF);
 try{const raw=localStorage.getItem("studio");if(raw)S=Object.assign({},DEF,JSON.parse(raw))}catch(e){}
@@ -223,6 +225,7 @@ function readSettings(){
  S.em=[String(getV("em0",S.em&&S.em[0])||"").trim()];
  S.col=[getV("col0",S.col&&S.col[0])||"#4f8cff"];
  S.closing=getV("closing",S.closing);
+ S.website=String(getV("website",S.website)||"").trim();
 }
 function saveSettings(){
  try{
@@ -339,7 +342,7 @@ function calc(){
  $("lines").innerHTML=L.map(l=>`<div class="ln"><span>${esc(l[0])}</span><b>${money(l[1])}</b></div>`).join("");
  $("hoursNote").textContent=hrs?`~${hrs.toFixed(1)} hrs of your time · ${money(tot/hrs)}/hr effective`:"";
  $("deposit").textContent=tot?`Deposit (${S.depositPct}%): ${money(tot*S.depositPct/100)}`:"";
- if($("closingPreview"))$("closingPreview").textContent=(S.closing||"").trim();
+ if($("closingPreview"))$("closingPreview").textContent=((S.closing||"").trim()+(S.website?"\n\nSee more of my work at "+S.website:"")).trim();
 }
 function clientBlock(){
  const c=$("client").value.trim(),p=$("cphone").value.trim(),a=$("caddr").value.trim();
@@ -357,7 +360,8 @@ function quoteText(){
   clientBlock()+
   Q.lines.map(l=>l[0].endsWith("quoted separately")?l[0]:`${l[0]}: ${money(l[1])}`).join("\n")+
   `\n\nTotal: ${money(Q.total)}\nDeposit to book (${S.depositPct}%): ${money(Q.total*S.depositPct/100)}`+
-  (closing?`\n\n${closing}`:"");
+  (closing?`\n\n${closing}`:"")+
+  (S.website?`\n\nSee more of my work at ${S.website}`:"");
 }
 function makePDF(){
  const esc=x=>String(x).replace(/[\\()]/g,"\\$&").replace(/[^\x20-\x7e]/g,"-");
@@ -397,6 +401,7 @@ function makePDF(){
   let fy=Math.max(96,60+lines.length*12);
   c+="0.1 g\n";
   lines.forEach((ln,i)=>t(50,fy-i*12,10,ln));
+  if(S.website)t(50,fy-lines.length*12-14,10,"See more of my work at "+S.website);
  }
  t(50,60,9,"Corey Stephens Media LLC");
  const jb=atob(PDFJPG), jbytes=new Uint8Array(jb.length);
@@ -473,8 +478,12 @@ async function routeMiles(from,to){
  return null;
 }
 async function lookupMiles(){
- const raw=$("addr").value.trim();
- if(!raw){alert("Type the address or venue first");return}
+ let raw=$("addr").value.trim();
+ if(!raw){                                  // fall back to the client address at the top
+  const c=$("caddr").value.trim();
+  if(c){raw=c;$("addr").value=c}
+ }
+ if(!raw){alert("Add the client address, or type the venue, then press Get distance");return}
  const note=$("addrNote");
  note.textContent="Looking up "+raw+"…";
  try{
@@ -493,11 +502,7 @@ async function lookupMiles(){
   calc();
  }catch(e){note.textContent="Lookup failed ("+e.message+"). Enter the miles by hand."}
 }
-function useClientAddress(){
- const a=$("caddr").value.trim();
- if(!a){alert("Add the client address on the quote first");return}
- $("addr").value=a;lookupMiles();
-}
+
 function getJSON(url){
  return new Promise((res,rej)=>{
   const t=setTimeout(()=>rej(new Error("timed out")),12000);
