@@ -50,6 +50,10 @@ h3{margin:4px 0 8px}
    <label>Finished video length</label>
    <div class="row"><input id="mins" type="number" inputmode="decimal" placeholder="Minutes" value="1"><input id="secs" type="number" inputmode="numeric" placeholder="Seconds" value="0"></div>
    <label>Number of locations</label><input id="locs" type="number" inputmode="numeric" value="1">
+   <label>Total production time on site (hours)</label>
+   <input id="onSite" type="number" inputmode="decimal" value="0.33">
+   <button class="btn g" style="margin-top:8px" onclick="fillOnSite()">Fill from video length</button>
+   <div class="mu" id="onSiteHint"></div>
   </div>
   <div id="phoBox" style="display:none">
    <label id="phLbl">On-site hours</label><input id="phHrs" type="number" inputmode="decimal" value="2">
@@ -165,9 +169,12 @@ function calc(){
  }
  const r2=n=>(Math.round(n*100)/100);
  if(svc=="video"){
-  L.push([`On set ${r2(prod)} hrs @ ${money(S.onset)}`,prod*S.onset]);
+  const on=Math.max(0,parseFloat($("onSite").value)||0);
+  L.push([`On set ${r2(on)} hrs @ ${money(S.onset)}`,on*S.onset]);
   L.push([`Prep & post ${r2(edit)} hrs @ ${money(S.post)}`,edit*S.post]);
-  hrs=prod+edit;
+  hrs=on+edit;
+  Q.prod=prod;Q.onSite=on;
+  $("onSiteHint").textContent=on&&Math.abs(on-prod)>0.02?`Suggested from video length: ${r2(prod)} hrs`:`Matches the video length estimate (${r2(prod)} hrs)`;
  }else if(svc=="photo"){
   const h=parseFloat($("phHrs").value)||0;
   L.push([`Photography ${r2(h)} hrs @ ${money(S.photoRate)}`,h*S.photoRate]);hrs=h;
@@ -242,8 +249,18 @@ async function shareQuote(){
 function quoteToCal(){
  $("evTitle").value=($("client").value||"Shoot")+" - "+$("svc").selectedOptions[0].text;
  const v=$("svc").value;
- $("evDur").value=v=="video"?Math.max(1,Math.ceil((parseFloat($("mins").value)||1)*S.prodMin/60*Math.max(1,parseInt($("locs").value)||1))):(parseFloat($("phHrs").value)||2);
+ $("evDur").value=v=="video"?Math.max(1,Math.round((parseFloat($("onSite").value)||0)*100)/100):(parseFloat($("phHrs").value)||2);
  show("cal");
+}
+function suggestOnSite(){
+ const fin=((parseFloat($("mins").value)||0)*60+(parseFloat($("secs").value)||0))/60;
+ const locs=Math.max(1,parseInt($("locs").value)||1);
+ return fin*S.prodMin/60*(1+(locs-1)*S.extraLocPct/100);
+}
+function fillOnSite(){
+ const v=Math.round(suggestOnSite()*100)/100;
+ if(!v){alert("Enter the finished video length first");return}
+ $("onSite").value=v;calc();
 }
 // ---------- Google ----------
 const SC={cal:"https://www.googleapis.com/auth/calendar.events"};
@@ -350,5 +367,8 @@ function show(t){
 }
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.t));
 document.querySelectorAll("#t-quote input,#t-quote select").forEach(e=>e.oninput=calc);
+$("mins").addEventListener("input",autoFill);$("secs").addEventListener("input",autoFill);$("locs").addEventListener("input",autoFill);
+function autoFill(){const el=$("onSite");if(!el.dataset.touched){el.value=Math.round(suggestOnSite()*100)/100;calc()}}
+$("onSite").addEventListener("input",()=>{$("onSite").dataset.touched=1});
 buildSettings();buildAddons();calc();accounts();render();
 </script></body></html>
