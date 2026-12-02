@@ -65,11 +65,45 @@ h3{margin:4px 0 8px}
    <div class="mu" id="onSiteHint"></div>
   </div>
   <div id="phoBox" style="display:none">
-   <label id="phLbl">On-site hours</label><input id="phHrs" type="number" inputmode="decimal" value="2">
+   <label>Type of photoshoot</label>
+   <select id="psub" onchange="calc()">
+    <option value="family">Family</option><option value="headshots">Headshots</option>
+    <option value="event">Event</option><option value="wedding">Wedding</option><option value="commercial">Commercial</option>
+   </select>
+   <div id="famBox">
+    <label>Number of people</label>
+    <select id="famN" onchange="famOther()">
+     <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+     <option>6</option><option>7</option><option>8</option><option>9</option><option value="10+">10 or more</option>
+    </select>
+    <input id="famNx" type="number" inputmode="numeric" placeholder="How many people?" style="display:none;margin-top:6px">
+    <label>Session hours</label><input id="famHrs" type="number" inputmode="decimal" value="1">
+   </div>
+   <div id="hsBox" style="display:none">
+    <label>Number of people</label><input id="hsN" type="number" inputmode="numeric" value="1">
+    <label>Where</label>
+    <select id="hsWhere"><option value="studio">They come to my studio</option><option value="onsite">I go on site</option></select>
+    <label id="phLbl2">On-site hours</label><input id="phHrs" type="number" inputmode="decimal" value="2">
+   </div>
+   <div id="hrBox">
+    <label>Hours</label><input id="phHrs2" type="number" inputmode="decimal" value="2">
+   </div>
+   <label>Prints</label>
+   <select id="prints"><option value="no">No — not offered</option><option value="yes">Yes — quoted separately</option></select>
    <div class="mu" id="phHint"></div>
   </div>
  </div>
+ <div class="card">
+  <label class="chk"><input id="studio" type="checkbox" onchange="calc()"><span>Studio fee — shoot is at my studio</span><b id="studioFee">$50</b></label>
+  <div class="mu" id="studioNote"></div>
+ </div>
  <div class="card" id="addons"></div>
+ <div class="card">
+  <h3>Custom add-ons</h3>
+  <div class="mu">Anything else on this quote: mobile studio, second shooter, print deposit.</div>
+  <div id="customRows"></div>
+  <button class="btn g" onclick="addCustom()">+ Custom add-on</button>
+ </div>
  <div class="card">
   <label>Distance to location (one-way miles)</label><input id="miles" type="number" inputmode="decimal" value="0">
   <label>Discount (%)</label><input id="disc" type="number" inputmode="decimal" value="0">
@@ -109,6 +143,7 @@ h3{margin:4px 0 8px}
 <!-- SETTINGS -->
 <section class="tab" id="t-set">
  <div class="card"><h3>Rates</h3><div id="rateForm"></div></div>
+ <div class="card"><h3>Photography</h3><div id="photoForm"></div></div>
  <div class="card"><h3>Add-ons</h3><div class="mu">Name, then flat price. Leave name blank to remove. None right now.</div><div id="addonForm"></div>
   <button class="btn g" onclick="addAddon()">+ Add-on</button></div>
  <div class="card"><h3>Google connection</h3>
@@ -135,6 +170,10 @@ const DEF={
  prodMin:20, editMin:60,       // minutes per 60s of finished video
  extraLocPct:25,
  photoRate:300,                // photo only, per hour, no editing charge
+ famFlat:300, famExtra:25, famFree:5,     // family: flat first hour, $ per extra person over 5
+ hsPer:150, hsMin:300, hsDiscountAt:4, hsDiscount:20,  // headshots: $/person, minimum, % off at N+
+ studioFee:50,
+ prints:1,
  bothRate:600,                 // photo + video on site, per hour
  mile:1, freeMiles:50,         // travel: one-way miles beyond free, charged both ways
  depositPct:50,
@@ -145,7 +184,8 @@ let S=Object.assign({},DEF);
 try{const raw=localStorage.getItem("studio");if(raw)S=Object.assign({},DEF,JSON.parse(raw))}catch(e){}
 S.addons=S.addons||[];S.em=S.em||["",""];S.col=S.col||["#4f8cff","#ff9f4f"];
 const money=n=>"$"+n.toLocaleString(undefined,{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
-const RATES=[["onset","Video: on-set rate ($/hr)"],["post","Prep & post rate ($/hr)"],["prodMin","On-set minutes per 60s of finished video"],["editMin","Prep/post minutes per 60s of finished video"],["extraLocPct","Extra location adds to on-set time (%)"],["photoRate","Photography rate ($/hr, no editing charge)"],["bothRate","Photo + video on-site rate ($/hr)"],["mile","Travel $ per mile"],["freeMiles","Free one-way miles"],["depositPct","Deposit (%)"]];
+const RATES=[["onset","Video: on-set rate ($/hr)"],["post","Prep & post rate ($/hr)"],["prodMin","On-set minutes per 60s of finished video"],["editMin","Prep/post minutes per 60s of finished video"],["extraLocPct","Extra location adds to on-set time (%)"],["bothRate","Photo + video on-site rate ($/hr)"],["mile","Travel $ per mile"],["freeMiles","Free one-way miles"],["depositPct","Deposit (%)"]];
+const PHOTO=[["photoRate","Event / wedding / commercial ($/hr)"],["famFlat","Family: first hour, flat ($)"],["famExtra","Family: $ per person over 5"],["famFree","Family: people included"],["hsPer","Headshots: $ per person"],["hsMin","Headshots: minimum charge ($)"],["hsDiscountAt","Headshots: discount starts at (people)"],["hsDiscount","Headshots: discount (%)"],["studioFee","Studio fee ($)"]];
 
 const num=n=>(Number.isFinite(parseFloat(n))?parseFloat(n):0);
 const el=id=>document.getElementById(id);
@@ -153,6 +193,7 @@ const getV=(id,d)=>{const e=el(id);return e&&e.value!==undefined?e.value:d};
 const setV=(id,v)=>{const e=el(id);if(e)e.value=v};
 const esc=x=>String(x??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 function buildSettings(){
+ const pf=el("photoForm"); if(pf) pf.innerHTML=PHOTO.map(([k,l])=>`<label>${esc(l)}</label><input id="r_${k}" type="number" inputmode="decimal" value="${num(S[k])}">`).join("");
  const rf=el("rateForm"); if(rf) rf.innerHTML=RATES.map(([k,l])=>`<label>${esc(l)}</label><input id="r_${k}" type="number" inputmode="decimal" value="${num(S[k])}">`).join("");
  const af=el("addonForm"); if(af) af.innerHTML=(S.addons||[]).map((a,i)=>`<div class="row" style="margin-top:8px"><input id="an${i}" value="${esc(a.n)}" style="flex:2"><input id="ap${i}" type="number" value="${num(a.p)}"></div>`).join("");
  setV("cid",S.cid||"");setV("em0",(S.em&&S.em[0])||"");
@@ -178,52 +219,115 @@ function buildAddons(){
  $("addons").querySelectorAll("input").forEach(c=>c.onchange=()=>{S.addons[c.dataset.i].on=c.checked?1:0;calc()});
 }
 let Q={lines:[],total:0};
+let CUSTOM=[];                      // custom add-on rows: {n,p}
+function famOther(){
+ const v=$("famN").value;
+ $("famNx").style.display=v=="10+"?"block":"none";
+ calc();
+}
+function peopleCount(){
+ const v=$("famN").value;
+ const n=v=="10+"?(parseInt($("famNx").value)||0):(parseInt(v)||1);
+ return Math.max(1,n);
+}
+function buildCustom(){
+ $("customRows").innerHTML=CUSTOM.map((c,i)=>`<div class="row" style="margin-top:8px">
+  <input id="cn${i}" value="${esc(c.n)}" placeholder="Title" style="flex:2">
+  <input id="cp${i}" type="number" inputmode="decimal" value="${num(c.p)}" placeholder="Cost">
+  <button class="btn g" style="flex:0 0 auto;margin:0;padding:12px 14px" onclick="delCustom(${i})">✕</button></div>`).join("");
+ $("customRows").querySelectorAll("input").forEach(e=>e.oninput=()=>{readCustom();calc()});
+}
+function readCustom(){
+ CUSTOM=CUSTOM.map((c,i)=>({n:($("cn"+i)&&$("cn"+i).value||c.n||"").trim(),p:num($("cp"+i)&&$("cp"+i).value)}));
+}
+function addCustom(){readCustom();CUSTOM.push({n:"",p:0});buildCustom()}
+function delCustom(i){readCustom();CUSTOM.splice(i,1);buildCustom();calc()}
+function subTypeLabel(t){return {family:"Family",headshots:"Headshots",event:"Event",wedding:"Wedding",commercial:"Commercial"}[t]||t}
 function calc(){
  const svc=$("svc").value,L=[];
  $("vidBox").style.display=svc=="photo"?"none":"block";
  $("phoBox").style.display=svc=="video"?"none":"block";
- $("phLbl").textContent=svc=="both"?"On-site hours (photo + video)":"Photo shoot hours";
+ const sub=$("psub").value;
+ const fam=sub=="family", hs=sub=="headshots";
+ $("famBox").style.display=fam?"block":"none";
+ $("hsBox").style.display=hs?"block":"none";
+ $("hrBox").style.display=(fam||hs)?"none":"block";
+ const r2=n=>(Math.round(n*100)/100);
  let hrs=0,prod=0,edit=0;
+ // ----- video -----
  if(svc!="photo"){
   const fin=((parseFloat($("mins").value)||0)*60+(parseFloat($("secs").value)||0))/60;
   const locs=Math.max(1,parseInt($("locs").value)||1);
   prod=fin*S.prodMin/60*(1+(locs-1)*S.extraLocPct/100);
   edit=fin*S.editMin/60;
-  $("phHint").textContent=svc=="both"?`Video length suggests about ${prod.toFixed(1)} hrs of on-set time for the video alone.`:"";
- }
- const r2=n=>(Math.round(n*100)/100);
- if(svc=="video"){
   const on=Math.max(0,parseFloat($("onSite").value)||0);
   L.push([`On set ${r2(on)} hrs @ ${money(S.onset)}`,on*S.onset]);
   L.push([`Prep & post ${r2(edit)} hrs @ ${money(S.post)}`,edit*S.post]);
   hrs=on+edit;
   Q.prod=prod;Q.onSite=on;
   $("onSiteHint").textContent=on&&Math.abs(on-prod)>0.02?`Suggested from video length: ${r2(prod)} hrs`:`Matches the video length estimate (${r2(prod)} hrs)`;
- }else if(svc=="photo"){
-  const h=parseFloat($("phHrs").value)||0;
-  L.push([`Photography ${r2(h)} hrs @ ${money(S.photoRate)}`,h*S.photoRate]);hrs=h;
  }else{
-  const h=parseFloat($("phHrs").value)||0;
-  L.push([`Photo + video on site ${r2(h)} hrs @ ${money(S.bothRate)}`,h*S.bothRate]);
-  L.push([`Editing ${r2(edit)} hrs @ ${money(S.post)}`,edit*S.post]);
-  hrs=h+edit;
+  $("phHint").textContent="";
+  if(fam){
+   const n=peopleCount(),h=Math.max(1,parseFloat($("famHrs").value)||1);
+   const extra=Math.max(0,n-S.famFree);
+   L.push([`Family session, 1st hour (${n} ${n==1?"person":"people"})`,S.famFlat]);
+   if(h>1)L.push([`Additional hours ${r2(h-1)} @ ${money(S.photoRate)}`,(h-1)*S.photoRate]);
+   if(extra>0)L.push([`${extra} extra ${extra==1?"person":"people"} @ ${money(S.famExtra)}`,extra*S.famExtra]);
+   hrs=h;
+  }else if(hs){
+   const n=Math.max(1,parseInt($("hsN").value)||1);
+   const where=$("hsWhere").value;
+   let v=n*S.hsPer;
+   const disc=n>=S.hsDiscountAt&&n>0;
+   const eff=disc?v*(1-S.hsDiscount/100):v;
+   if(eff<S.hsMin&&eff>0&&!disc){L.push([`Headshots ${n} @ ${money(S.hsPer)} (minimum ${money(S.hsMin)})`,S.hsMin])}
+   else{
+    L.push([`Headshots ${n} ${n==1?"person":"people"} @ ${money(S.hsPer)}`,v]);
+    if(disc)L.push([`Discount ${S.hsDiscount}% (${n}+ people)`,-(v-eff)]);
+   }
+   hrs=Math.max(1,parseFloat($("phHrs").value)||1);
+   if(where=="onsite"){/* travel handled below */}
+  }else{
+   const h=Math.max(0,parseFloat($("phHrs2").value)||0);
+   L.push([`${subTypeLabel(sub)} ${r2(h)} hrs @ ${money(S.photoRate)}`,h*S.photoRate]);
+   hrs=h;
+  }
  }
- S.addons.forEach(a=>{if(a.on)L.push([a.n,a.p])});
- const over=Math.max(0,(parseFloat($("miles").value)||0)-S.freeMiles);
- if(over>0)L.push([`Travel ${over} mi beyond ${S.freeMiles}, both ways`,over*2*S.mile]);
- const sub=L.reduce((s,l)=>s+l[1],0);
+ // ----- custom add-ons -----
+ readCustom();
+ CUSTOM.forEach(c=>{if(c.n)L.push([c.n,c.p])});
+ // ----- studio fee replaces travel -----
+ const studio=$("studio").checked;
+ if(studio){L.push([`Studio fee`,S.studioFee]);$("studioNote").textContent="Travel not charged on studio shoots."}
+ else{
+  const over=Math.max(0,(parseFloat($("miles").value)||0)-S.freeMiles);
+  if(over>0)L.push([`Travel ${over} mi beyond ${S.freeMiles}, both ways`,over*2*S.mile]);
+  $("studioNote").textContent=svc=="photo"&&$("psub").value=="headshots"&&$("hsWhere").value=="studio"?"Headshots at your studio: turn the studio fee on.":"";
+ }
+ // ----- prints (photo: family, event, wedding only) -----
+ let printsOn=false;
+ if(svc!="photo"||(sub!="headshots"&&sub!="commercial")){
+  const p=$("prints").value;
+  if(p=="yes"){printsOn=true;L.push(["Prints: quoted separately",0])}
+ }
+ $("prints").disabled=svc=="photo"&&(sub=="headshots"||sub=="commercial");
+ const subTotal=L.reduce((s,l)=>s+l[1],0);
  const d=parseFloat($("disc").value)||0;
- if(d>0)L.push([`Discount ${d}%`,-sub*d/100]);
+ if(d>0)L.push([`Discount ${d}%`,-subTotal*d/100]);
  const tot=L.reduce((s,l)=>s+l[1],0);
- Q={lines:L,total:tot,hrs};
+ Q={lines:L,total:tot,hrs,prints:printsOn,sub:svc=="photo"?sub:null};
  $("total").textContent=money(tot);
- $("lines").innerHTML=L.map(l=>`<div class="ln"><span>${l[0]}</span><b>${money(l[1])}</b></div>`).join("");
+ $("lines").innerHTML=L.map(l=>`<div class="ln"><span>${esc(l[0])}</span><b>${money(l[1])}</b></div>`).join("");
  $("hoursNote").textContent=hrs?`~${hrs.toFixed(1)} hrs of your time · ${money(tot/hrs)}/hr effective`:"";
  $("deposit").textContent=tot?`Deposit (${S.depositPct}%): ${money(tot*S.depositPct/100)}`:"";
 }
 function quoteText(){
  const c=$("client").value||"";
- return `Corey Stephens Media LLC\nQuote${c?" for "+c:""}\n\n`+Q.lines.map(l=>`${l[0]}: ${money(l[1])}`).join("\n")+`\n\nTotal: ${money(Q.total)}\nDeposit to book (${S.depositPct}%): ${money(Q.total*S.depositPct/100)}`;
+ const svcLabel=$("svc").selectedOptions[0].text+($("svc").value=="photo"?" — "+subTypeLabel($("psub").value):"");
+ return `Corey Stephens Media LLC\nQuote${c?" for "+c:""}\n${svcLabel}\n\n`+
+  Q.lines.map(l=>l[0].endsWith("quoted separately")?l[0]:`${l[0]}: ${money(l[1])}`).join("\n")+
+  `\n\nTotal: ${money(Q.total)}\nDeposit to book (${S.depositPct}%): ${money(Q.total*S.depositPct/100)}`;
 }
 function makePDF(){
  const esc=x=>String(x).replace(/[\\()]/g,"\\$&").replace(/[^\x20-\x7e]/g,"-");
@@ -233,6 +337,8 @@ function makePDF(){
  c+="q 72 0 0 72 50 706 cm /Im0 Do Q\n";
  t(134,745,22,"Corey Stephens Media LLC","F2");
  t(134,727,10,"Photography & Videography");
+ const svcTxt=$("svc").selectedOptions[0].text+($("svc").value=="photo"?" - "+subTypeLabel($("psub").value):"");
+ t(134,711,10,svcTxt);
  c+="0.85 g 50 700 512 1 re f\n";
  c+="0.1 g\n";
  t(50,690,18,"QUOTE","F2");
@@ -242,7 +348,8 @@ function makePDF(){
  let y=660;
  c+="0.85 g 50 "+(y+16)+" 512 1 re f\n0.1 g\n";
  t(50,y,10,"DESCRIPTION","F2");R(562,y,10,"AMOUNT","F2");y-=24;
- Q.lines.forEach(l=>{t(50,y,11,l[0]);R(562,y,11,money(l[1]));y-=22});
+ Q.lines.forEach(l=>{t(50,y,11,l[0]);R(562,y,11,l[1]===0&&/quoted separately/.test(l[0])?"-":money(l[1]));y-=22});
+ if(Q.lines.some(l=>l[0].indexOf("quoted separately")>-1)){y-=6;t(50,y,10,"Prints: quoted separately (not included in this total)");y-=8}
  c+="0.85 g 50 "+(y+10)+" 512 1 re f\n0.1 g\n";y-=14;
  t(50,y,16,"Total","F2");R(562,y,16,money(Q.total),"F2");y-=26;
  t(50,y,11,`Deposit to book (${S.depositPct}%)`);R(562,y,11,money(Q.total*S.depositPct/100));y-=50;
@@ -383,5 +490,5 @@ document.querySelectorAll("#t-quote input,#t-quote select").forEach(e=>e.oninput
 $("mins").addEventListener("input",autoFill);$("secs").addEventListener("input",autoFill);$("locs").addEventListener("input",autoFill);
 function autoFill(){const el=$("onSite");if(!el.dataset.touched){el.value=Math.round(suggestOnSite()*100)/100;calc()}}
 $("onSite").addEventListener("input",()=>{$("onSite").dataset.touched=1});
-buildSettings();buildAddons();calc();accounts();render();
+buildSettings();buildAddons();buildCustom();calc();accounts();render();
 </script></body></html>
