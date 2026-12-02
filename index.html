@@ -115,6 +115,9 @@ h3{margin:4px 0 8px}
  <div class="card"><h3>Google connection</h3>
   <div class="mu">Paste your Google OAuth Client ID (setup steps were in chat).</div>
   <label>Client ID</label><input id="cid" placeholder="xxxx.apps.googleusercontent.com">
+  <label>Calendar colors</label>
+  <div class="row"><input id="col0" type="color" value="#4f8cff"><input id="col1" type="color" value="#ff9f4f"></div>
+  <div class="mu">Left is the first account, right is the second.</div>
   <label>Account 1 email</label><input id="em0" type="email">
   <label>Account 2 email</label><input id="em1" type="email">
  </div>
@@ -148,14 +151,17 @@ const money=n=>"$"+n.toLocaleString(undefined,{minimumFractionDigits:n%1?2:0,max
 const RATES=[["onset","Video: on-set rate ($/hr)"],["post","Prep & post rate ($/hr)"],["prodMin","On-set minutes per 60s of finished video"],["editMin","Prep/post minutes per 60s of finished video"],["extraLocPct","Extra location adds to on-set time (%)"],["photoRate","Photography rate ($/hr, no editing charge)"],["bothRate","Photo + video on-site rate ($/hr)"],["mile","Travel $ per mile"],["freeMiles","Free one-way miles"],["depositPct","Deposit (%)"]];
 
 const num=n=>(Number.isFinite(parseFloat(n))?parseFloat(n):0);
+const el=id=>document.getElementById(id);
+const getV=(id,d)=>{const e=el(id);return e&&e.value!==undefined?e.value:d};
+const setV=(id,v)=>{const e=el(id);if(e)e.value=v};
 const esc=x=>String(x??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 function buildSettings(){
- $("rateForm").innerHTML=RATES.map(([k,l])=>`<label>${esc(l)}</label><input id="r_${k}" type="number" inputmode="decimal" value="${num(S[k])}">`).join("");
- $("addonForm").innerHTML=(S.addons||[]).map((a,i)=>`<div class="row" style="margin-top:8px"><input id="an${i}" value="${esc(a.n)}" style="flex:2"><input id="ap${i}" type="number" value="${num(a.p)}"></div>`).join("");
- $("cid").value=S.cid||"";$("em0").value=(S.em&&S.em[0])||"";$("em1").value=(S.em&&S.em[1])||"";
- $("col0").value=(S.col&&S.col[0])||"#4f8cff";$("col1").value=(S.col&&S.col[1])||"#ff9f4f";
+ const rf=el("rateForm"); if(rf) rf.innerHTML=RATES.map(([k,l])=>`<label>${esc(l)}</label><input id="r_${k}" type="number" inputmode="decimal" value="${num(S[k])}">`).join("");
+ const af=el("addonForm"); if(af) af.innerHTML=(S.addons||[]).map((a,i)=>`<div class="row" style="margin-top:8px"><input id="an${i}" value="${esc(a.n)}" style="flex:2"><input id="ap${i}" type="number" value="${num(a.p)}"></div>`).join("");
+ setV("cid",S.cid||"");setV("em0",(S.em&&S.em[0])||"");setV("em1",(S.em&&S.em[1])||"");
+ setV("col0",(S.col&&S.col[0])||"#4f8cff");setV("col1",(S.col&&S.col[1])||"#ff9f4f");
 }
-function addAddon(){readSettings();S.addons.push({n:"New add-on",p:0,on:0});buildSettings()}
+function addAddon(){readSettings();S.addons.push({n:"New add-on",p:0,on:0});buildSettings();if(!el("an"+(S.addons.length-1)))alert("Reload the page (pull down to refresh) to edit add-ons")}
 function readSettings(){
  RATES.forEach(([k])=>S[k]=parseFloat($("r_"+k).value)||0);
  S.addons=S.addons.map((a,i)=>({n:$("an"+i).value.trim(),p:parseFloat($("ap"+i).value)||0,on:a.on})).filter(a=>a.n);
