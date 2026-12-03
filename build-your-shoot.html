@@ -73,7 +73,7 @@ a{color:var(--ac);text-decoration:none}
   <select id="hsWhere"><option value="studio">I come to your studio</option><option value="onsite">You come to us</option></select>
  </div>
  <div id="hrBox" style="display:none">
-  <label>How many hours?</label><input id="phHrs2" type="number" inputmode="decimal" value="2">
+  <label>How many hours? (one hour minimum)</label><input id="phHrs2" type="number" inputmode="decimal" value="2" min="1">
  </div>
 </div>
 
@@ -192,20 +192,19 @@ function quote(){
   notes.push(`${h} hours on site`+ (fin?` with ${fin.toFixed(2)} min of finished video`:""));
  }else if(svc=="photo"&&sub=="family"){
   const n=peopleCount(),len=parseFloat($("famLen").value)||1;
-  const first=Math.min(1,len);
-  total+=first*R.photoRate;
+  total+=R.photoRate;                                        // one hour minimum
   const extra=Math.max(0,n-R.famFree);
   if(len>1){const units=Math.ceil((len-1)*2);total+=units*(R.photoRate/4)}
   if(extra>0)total+=extra*R.famExtra;
-  notes.push(`${n} ${n==1?"person":"people"}, ${len==0.5?"half hour":len+" hour"+(len==1?"":"s")}`);
+  notes.push(`${n} ${n==1?"person":"people"}, ${len==0.5?"half hour (one hour minimum)":len+" hour"+(len==1?"":"s")}`);
  }else if(svc=="photo"&&sub=="headshots"){
   const n=Math.max(1,parseInt($("hsN").value)||1);
   total+=n*R.hsPer;
   notes.push(`${n} ${n==1?"person":"people"}`);
  }else if(svc=="photo"){
   const h=parseFloat($("phHrs2").value)||0;
-  total+=h*R.photoRate;
-  notes.push(`${h} hours`);
+  total+=Math.max(1,h)*R.photoRate;                          // one hour minimum
+  notes.push(`${Math.max(1,h)} hour${Math.max(1,h)==1?"":"s"}`);
  }
  if(svc=="photo"&&sub=="headshots"){}
  const studio=$("studio").checked;
