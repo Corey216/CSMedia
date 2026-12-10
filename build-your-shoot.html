@@ -244,18 +244,33 @@ function summary(){
   (n?`\nNotes: ${n}`:"")+
   `\n\nSee more of my work at coreystephensphoto.com`;
 }
-async function submitIt(){
- const q=window.Q||quote();
- const t=summary();
- if(navigator.share){
-  try{await navigator.share({title:"Build Your Shoot",text:t});$("sent").textContent="Share sheet opened — send it my way.";return}catch(e){}
+function submitIt() {
+ const name = $("client").value.trim();
+ const contact = $("cphone").value.trim();
+
+ if (!name || !contact) {
+  $("sent").textContent = "Please enter your name and a phone number or email.";
+  $(name ? "cphone" : "client").focus();
+  return;
  }
- try{await navigator.clipboard.writeText(t);$("sent").textContent="Copied. Text or paste it to me and I will reply with a date."}
- catch(e){$("sent").textContent="Copy this and send it to coreystephensphoto.com"}
-}
-async function copyIt(){
- try{await navigator.clipboard.writeText(summary());$("sent").textContent="Copied to your clipboard."}
- catch(e){$("sent").textContent="Could not copy — select the text by hand."}
+
+ // Refresh the quote in case the customer changed any options.
+ showTotal();
+
+ const address = $("addr").value.trim();
+ const message = address
+  ? `${summary()}\n\nShoot address: ${address}`
+  : summary();
+
+ // iOS and Android use different separators for prefilled SMS text.
+ const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+ const separator = isIOS ? "&" : "?";
+
+ $("sent").textContent =
+  "Tap Send in your texting app. If it doesn’t open, use Copy the details.";
+ window.location.href =
+  `sms:+14174142618${separator}body=${encodeURIComponent(message)}`;
 }
 // ---------- distance ----------
 function getJSON(url){
