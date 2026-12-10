@@ -80,11 +80,11 @@ a{color:var(--ac);text-decoration:none}
 <div class="card" id="videoCard" style="display:none">
  <h2>Tell us about the video</h2>
  <label>How long is the finished video?</label>
- <div class="row">
- <input id="mins" type="number" inputmode="decimal" value="1"
-        placeholder="Minutes" oninput="updateOnSite()">
- <input id="secs" type="number" inputmode="numeric" value="0"
-        placeholder="Seconds" oninput="updateOnSite()">
+ <div class="row"><input id="mins" type="number" inputmode="decimal" value="1" placeholder="Minutes"><input id="secs" type="number" inputmode="numeric" value="0" placeholder="Seconds"></div>
+ <label>How many locations?</label><input id="locs" type="number" inputmode="numeric" value="1">
+ <label>How many hours on site?</label>
+ <input id="onSite" type="number" inputmode="decimal" value="0.33">
+ <div class="mu" id="onSiteHint"></div>
 </div>
 
 <div class="card" id="bothCard" style="display:none">
