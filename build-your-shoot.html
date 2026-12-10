@@ -83,15 +83,19 @@ a{color:var(--ac);text-decoration:none}
  <div class="row"><input id="mins" type="number" inputmode="decimal" value="1" placeholder="Minutes"><input id="secs" type="number" inputmode="numeric" value="0" placeholder="Seconds"></div>
  <label>How many locations?</label><input id="locs" type="number" inputmode="numeric" value="1">
  <label>How many hours on site?</label>
- <input id="onSite" type="number" inputmode="decimal" value="0.33">
- <div class="mu" id="onSiteHint"></div>
+<input id="onSite" type="number" inputmode="decimal" value="0.33"
+       step="any" oninput="calc()">
 </div>
 
 <div class="card" id="bothCard" style="display:none">
  <h2>Photo and video together</h2>
  <label>How long is the finished video?</label>
- <div class="row"><input id="mins2" type="number" inputmode="decimal" value="1"><input id="secs2" type="number" inputmode="numeric" value="0"></div>
- <label>Hours on site</label>
+<div class="row">
+ <input id="mins" type="number" inputmode="decimal" value="1"
+        placeholder="Minutes" oninput="updateOnSite()">
+ <input id="secs" type="number" inputmode="numeric" value="0"
+        placeholder="Seconds" oninput="updateOnSite()">
+</div>
  <select id="bothHrs">
   <option value="1">1 hour</option><option value="2" selected>2 hours</option><option value="3">3 hours</option>
   <option value="4">4 hours</option><option value="5">5 hours</option><option value="6">6 hours</option>
@@ -105,7 +109,7 @@ a{color:var(--ac);text-decoration:none}
  <select id="prints"><option value="no">No thanks</option><option value="yes">Yes, I would like prints</option></select>
  <div class="chk"><input id="studio" type="checkbox" onchange="calc()"><span>We are shooting at your studio</span></div>
  <label>Where is the shoot?</label>
- <input id="addr" placeholder="Street, city" autocomplete="off">
+ <input id="addr" placeholder="City, State" autocomplete="off">
  <button class="btn g" style="margin:10px 0 0" onclick="lookupMiles()">Check the distance from you</button>
  <div class="mu" id="addrNote" style="margin-top:6px">We are based in Springfield, Missouri. Leave this blank if you are coming to us.</div>
  <div id="travelNote" class="mu" style="margin-top:6px"></div>
