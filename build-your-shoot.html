@@ -171,6 +171,10 @@ function setSub(k){
 function famOther(){$("famNx").style.display=$("famN").value=="10+"?"block":"none";calc()}
 function peopleCount(){const v=$("famN").value;return Math.max(1,v=="10+"?(parseInt($("famNx").value)||0):(parseInt(v)||1))}
 function suggestOnSite(){
+function updateOnSite() {
+ $("onSite").value = (Math.round(suggestOnSite() * 100) / 100).toString();
+ calc();
+}
  const fin=((parseFloat($("mins").value)||0)*60+(parseFloat($("secs").value)||0))/60;
  const locs=Math.max(1,parseInt($("locs").value)||1);
  return fin*R.prodMin/60*(1+(locs-1)*R.extraLocPct/100);
